@@ -1,184 +1,227 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="GTA 1 Mini">
-  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23111'/><text x='50' y='62' font-family='Arial Black' font-size='34' fill='%23ffdd00' text-anchor='middle'>GTA</text></svg>">
-  <title>GTA 1 Mini</title>
-  <style>
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: 'Courier New', monospace; touch-action: none; }
-    canvas { display: block; width: 100%; height: 100%; }
-    #hud { position: absolute; top: env(safe-area-inset-top, 14px); left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; color: #ffdd00; text-shadow: 2px 2px 0 #000; font-weight: bold; font-size: 16px; z-index: 10; }
-    .box { background: rgba(0,0,0,0.7); padding: 6px 10px; border: 2px solid #ffdd00; border-radius: 6px; }
-    #pager { position: absolute; top: calc(env(safe-area-inset-top, 14px) + 46px); left: 14px; right: 14px; background: #152b15; color: #55ff55; border: 2px solid #444; border-radius: 8px; padding: 8px; font-size: 13px; text-align: center; pointer-events: none; z-index: 10; }
-    #controls { position: absolute; bottom: calc(env(safe-area-inset-bottom, 18px) + 10px); left: 18px; right: 18px; height: 145px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 20; pointer-events: none; }
-    .dpad { position: relative; width: 140px; height: 140px; pointer-events: auto; }
-    .btn { position: absolute; background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.5); border-radius: 12px; color: #fff; font-weight: bold; font-size: 18px; display: flex; justify-content: center; align-items: center; }
-    .btn.active { background: rgba(255,221,0,0.5); border-color: #ffdd00; }
-    #up { top: 0; left: 46px; width: 48px; height: 48px; }
-    #down { bottom: 0; left: 46px; width: 48px; height: 48px; }
-    #left { top: 46px; left: 0; width: 48px; height: 48px; }
-    #right { top: 46px; right: 0; width: 48px; height: 48px; }
-    .actions { display: flex; gap: 12px; pointer-events: auto; }
-    .act { position: relative; width: 66px; height: 66px; border-radius: 50%; font-size: 13px; }
-    #car { background: rgba(0,150,255,0.35); border-color: #66ccff; }
-    #hit { background: rgba(255,50,50,0.35); border-color: #ff6666; }
-  </style>
-</head>
-<body>
-  <div id="hud"><div class="box" id="sc">$000000</div><div class="box" id="wn">POLICÍA: ☆☆☆☆</div></div>
-  <div id="pager">BIPER: Ve a la cabina amarilla para iniciar encargo.</div>
-  <canvas id="c"></canvas>
-  <div id="controls">
-    <div class="dpad">
-      <div class="btn" id="up">▲</div><div class="btn" id="down">▼</div>
-      <div class="btn" id="left">◀</div><div class="btn" id="right">▶</div>
-    </div>
-    <div class="actions">
-      <div class="btn act" id="car">AUTO</div><div class="btn act" id="hit">GOLPE</div>
-    </div>
-  </div>
-<script>
-const c = document.getElementById('c'), ctx = c.getContext('2d');
-const sc = document.getElementById('sc'), wn = document.getElementById('wn'), pg = document.getElementById('pager');
-function resize(){ c.width = innerWidth; c.height = innerHeight; }
-addEventListener('resize', resize); resize();
+        player.x = nx; player.y = ny;
+        player.walkAnim += 0.25;
+      }
+    }
+  }
 
-const st = { score: 0, wanted: 0, mission: 0, keys: {} };
-const map = 1600;
-const blds = [
-  {x:150,y:150,w:300,h:250,c:'#544'},{x:600,y:150,w:350,h:250,c:'#456'},{x:1100,y:150,w:350,h:300,c:'#654'},
-  {x:150,y:550,w:300,h:350,c:'#465'},{x:600,y:550,w:350,h:350,c:'#556'},{x:1100,y:600,w:350,h:300,c:'#645'},
-  {x:150,y:1050,w:400,h:350,c:'#564'},{x:700,y:1050,w:300,h:350,c:'#445'},{x:1150,y:1050,w:300,h:350,c:'#655'}
-];
-const p = { x: 520, y: 480, a: 0, sp: 3.4, r: 10, car: null };
-const cars = [
-  { x: 520, y: 350, w: 24, h: 42, a: 0, sp: 0, max: 7.5, c: '#e62e2e', t: false },
-  { x: 1020, y: 500, w: 24, h: 42, a: 1.57, sp: 0, max: 8.8, c: '#2e86de', t: true },
-  { x: 520, y: 980, w: 26, h: 46, a: 0, sp: 0, max: 6.8, c: '#f1c40f', t: false }
-];
-const cop = { x: 1300, y: 1300, w: 24, h: 42, a: 0, max: 6.2 };
-const tel = { x: 480, y: 480 }, drop = { x: 1480, y: 520 };
+  // Tráfico IA y Patrullas
+  for (const c of cars) {
+    if (c === player.inCar) continue;
+    c.siren += 0.2;
+    if (c.isPolice && wanted > 0) {
+      const targetAngle = Math.atan2(player.y - c.y, player.x - c.x);
+      c.angle += Math.sin(targetAngle - c.angle) * 0.06;
+      c.speed = Math.min(c.maxSpeed, c.speed + 0.15);
+    } else if (c.driver) {
+      c.speed = 2.6;
+      if (Math.random() < 0.01) c.angle += (Math.random() > 0.5 ? 1 : -1) * (Math.PI / 2);
+    } else {
+      c.speed *= 0.9;
+    }
 
-['up','down','left','right'].forEach(k => {
-  const el = document.getElementById(k);
-  const on = e => { e.preventDefault(); st.keys[k] = true; el.classList.add('active'); };
-  const off = e => { e.preventDefault(); st.keys[k] = false; el.classList.remove('active'); };
-  el.addEventListener('touchstart', on, {passive:false}); el.addEventListener('touchend', off, {passive:false});
-  el.addEventListener('mousedown', on); el.addEventListener('mouseup', off);
-});
+    const nx = c.x + Math.cos(c.angle) * c.speed;
+    const ny = c.y + Math.sin(c.angle) * c.speed;
+    if (!collidesBuilding(nx, ny, 18) && nx > 30 && nx < WORLD_SIZE - 30 && ny > 30 && ny < WORLD_SIZE - 30) {
+      c.x = nx; c.y = ny;
+    } else {
+      c.angle += Math.PI / 2;
+    }
+  }
 
-function toggleCar(){
-  if(p.car){
-    p.x = p.car.x - Math.cos(p.car.a)*25; p.y = p.car.y - Math.sin(p.car.a)*25;
-    p.car.sp = 0; p.car = null;
-  } else {
-    for(let v of cars) if(Math.hypot(p.x-v.x, p.y-v.y) < 45){
-      p.car = v; if(!st.wanted) st.wanted = 1; hud(); break;
+  // Peatones
+  for (const p of peds) {
+    if (!p.alive) {
+      p.respawn--;
+      if (p.respawn <= 0) { p.alive = true; p.panic = 0; }
+      continue;
+    }
+    p.step += 0.18;
+    if (p.panic > 0) p.panic--;
+    else if (Math.random() < 0.02) p.angle += (Math.random() - 0.5) * 1.5;
+
+    const spd = p.panic > 0 ? p.speed * 2.2 : p.speed;
+    const nx = p.x + Math.cos(p.angle) * spd;
+    const ny = p.y + Math.sin(p.angle) * spd;
+    if (!collidesBuilding(nx, ny, 7) && nx > 10 && nx < WORLD_SIZE - 10 && ny > 10 && ny < WORLD_SIZE - 10) {
+      p.x = nx; p.y = ny;
+    } else {
+      p.angle += Math.PI * 0.75;
+    }
+
+    // Atropello
+    for (const c of cars) {
+      if (Math.abs(c.speed) > 1.8 && Math.hypot(c.x - p.x, c.y - p.y) < 22) {
+        p.alive = false;
+        p.respawn = 300;
+        marks.push({ x: p.x, y: p.y, alpha: 0.85 });
+        if (c === player.inCar) { addScore(100); addWanted(); }
+      }
+    }
+  }
+
+  // Balas
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx; b.y += b.vy; b.life--;
+    if (b.life <= 0 || collidesBuilding(b.x, b.y, 3)) {
+      bullets.splice(i, 1);
+      continue;
+    }
+    for (const p of peds) {
+      if (p.alive && Math.hypot(b.x - p.x, b.y - p.y) < 12) {
+        p.alive = false;
+        p.respawn = 300;
+        marks.push({ x: p.x, y: p.y, alpha: 0.85 });
+        addScore(100);
+        addWanted();
+        bullets.splice(i, 1);
+        break;
+      }
     }
   }
 }
-document.getElementById('car').addEventListener('touchstart', e => { e.preventDefault(); toggleCar(); });
-document.getElementById('car').addEventListener('click', toggleCar);
 
-function hit(){ if(!p.car){ st.wanted = Math.min(4, st.wanted+1); st.score += 100; hud(); } }
-document.getElementById('hit').addEventListener('touchstart', e => { e.preventDefault(); hit(); });
-document.getElementById('hit').addEventListener('click', hit);
+// Renderizado con Perspectiva 2.5D
+function draw() {
+  ctx.fillStyle = '#2c3e50';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-function hud(){
-  sc.textContent = '$' + String(st.score).padStart(6,'0');
-  wn.textContent = 'POLICÍA: ' + '★'.repeat(st.wanted) + '☆'.repeat(4-st.wanted);
-}
+  const camX = player.x - canvas.width / 2;
+  const camY = player.y - canvas.height / 2;
 
-function col(x, y, m){
-  if(x<m || y<m || x>map-m || y>map-m) return true;
-  return blds.some(b => x+m>b.x && x-m<b.x+b.w && y+m>b.y && y-m<b.y+b.h);
-}
+  ctx.save();
+  ctx.translate(-camX, -camY);
 
-function loop(){
-  if(p.car){
-    let v = p.car;
-    if(st.keys.up) v.sp = Math.min(v.max, v.sp + 0.25);
-    else if(st.keys.down) v.sp = Math.max(-v.max/2, v.sp - 0.25);
-    else v.sp *= 0.94;
-    if(Math.abs(v.sp) > 0.2){
-      let d = v.sp > 0 ? 1 : -1;
-      if(st.keys.left) v.a -= 0.055*d;
-      if(st.keys.right) v.a += 0.055*d;
+  // Líneas de calles
+  ctx.strokeStyle = '#f1c40f';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([18, 18]);
+  for (let i = 0; i <= WORLD_SIZE; i += BLOCK_SIZE) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, WORLD_SIZE); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(WORLD_SIZE, i); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Veredas
+  for (const b of buildings) {
+    ctx.fillStyle = '#7f8c8d';
+    ctx.fillRect(b.x - 14, b.y - 14, b.w + 28, b.h + 28);
+    ctx.strokeStyle = '#555';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x - 14, b.y - 14, b.w + 28, b.h + 28);
+  }
+
+  // Marcas
+  for (const m of marks) {
+    ctx.fillStyle = `rgba(180, 20, 20, ${m.alpha})`;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Peatones 2.5D
+  for (const p of peds) {
+    if (!p.alive) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.arc(p.x + 4, p.y + 4, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f5cba7';
+    ctx.beginPath(); ctx.arc(p.x - 1.5, p.y - 1.5, 3.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Jugador a pie
+  if (!player.inCar) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.arc(player.x + 5, player.y + 5, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e67e22';
+    ctx.beginPath(); ctx.arc(player.x, player.y, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fdebd0';
+    ctx.beginPath(); ctx.arc(player.x - 2, player.y - 2, 4.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Vehículos 2.5D
+  for (const c of cars) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.angle);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(-c.h / 2 + 6, -c.w / 2 + 6, c.h, c.w);
+
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.h / 2, -c.w / 2, c.h, c.w);
+
+    ctx.fillStyle = c.isPolice ? '#ffffff' : 'rgba(255,255,255,0.22)';
+    ctx.fillRect(-c.h / 4 - 3, -c.w / 2 + 3, c.h / 2, c.w - 6);
+
+    ctx.fillStyle = '#1b2631';
+    ctx.fillRect(c.h / 6, -c.w / 2 + 4, 6, c.w - 8);
+
+    if (c.isPolice) {
+      ctx.fillStyle = Math.sin(c.siren) > 0 ? '#ff0000' : '#0066ff';
+      ctx.fillRect(-3, -6, 5, 12);
     }
-    let nx = v.x + Math.sin(v.a)*v.sp, ny = v.y - Math.cos(v.a)*v.sp;
-    if(!col(nx, ny, 16)){ v.x = nx; v.y = ny; } else v.sp *= -0.4;
-    p.x = v.x; p.y = v.y;
-  } else {
-    let dx = (st.keys.right?1:0) - (st.keys.left?1:0), dy = (st.keys.down?1:0) - (st.keys.up?1:0);
-    if(dx || dy){
-      let l = Math.hypot(dx, dy); dx = dx/l*p.sp; dy = dy/l*p.sp; p.a = Math.atan2(dx, -dy);
-      if(!col(p.x+dx, p.y, p.r)) p.x += dx;
-      if(!col(p.x, p.y+dy, p.r)) p.y += dy;
-    }
-  }
-
-  if(st.mission === 0 && Math.hypot(p.x-tel.x, p.y-tel.y) < 35){
-    st.mission = 1; pg.textContent = 'BIPER: ¡Roba el deportivo AZUL y llévalo al círculo verde!';
-  }
-  if(st.mission === 1 && p.car && p.car.t && Math.hypot(p.x-drop.x, p.y-drop.y) < 35){
-    st.mission = 2; st.score += 5000; st.wanted = 0; hud();
-    pg.textContent = '¡MISIÓN COMPLETADA! +$5000.';
-  }
-
-  if(st.wanted > 0){
-    cop.a = Math.atan2(p.x-cop.x, -(p.y-cop.y));
-    let cx = cop.x + Math.sin(cop.a)*cop.max*0.7, cy = cop.y - Math.cos(cop.a)*cop.max*0.7;
-    if(!col(cx, cy, 16)){ cop.x = cx; cop.y = cy; }
-    if(Math.hypot(p.x-cop.x, p.y-cop.y) < 28 && !p.car){
-      pg.textContent = '¡ARRESTADO! -$500'; st.score = Math.max(0, st.score-500); st.wanted = 0;
-      p.x = 520; p.y = 480; hud();
-    }
-  }
-
-  ctx.fillStyle = '#333'; ctx.fillRect(0, 0, c.width, c.height);
-  ctx.save(); ctx.translate(c.width/2 - p.x, c.height/2 - p.y);
-  ctx.strokeStyle = '#555'; ctx.lineWidth = 4; ctx.strokeRect(75, 75, map-150, map-150);
-
-  blds.forEach(b => {
-    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(b.x+12, b.y+12, b.w, b.h);
-    ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, b.w, b.h);
-  });
-
-  if(st.mission === 0){
-    ctx.fillStyle = '#fc0'; ctx.beginPath(); ctx.arc(tel.x, tel.y, 16, 0, 6.28); ctx.fill();
-    ctx.fillStyle = '#000'; ctx.font = 'bold 12px Courier'; ctx.fillText('TEL', tel.x-11, tel.y+4);
-  }
-  if(st.mission === 1){
-    ctx.strokeStyle = '#0f0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(drop.x, drop.y, 35, 0, 6.28); ctx.stroke();
-  }
-
-  cars.forEach(v => {
-    ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(v.a);
-    ctx.fillStyle = v.c; ctx.fillRect(-v.w/2, -v.h/2, v.w, v.h);
-    ctx.fillStyle = '#222'; ctx.fillRect(-v.w/2+3, -v.h/2+8, v.w-6, 8);
-    ctx.restore();
-  });
-
-  if(st.wanted > 0){
-    ctx.save(); ctx.translate(cop.x, cop.y); ctx.rotate(cop.a);
-    ctx.fillStyle = '#111'; ctx.fillRect(-12, -21, 24, 42);
-    ctx.fillStyle = '#fff'; ctx.fillRect(-12, -8, 24, 16);
-    ctx.fillStyle = Math.floor(Date.now()/150)%2 ? '#f00' : '#06f'; ctx.fillRect(-8, -2, 16, 4);
     ctx.restore();
   }
 
-  if(!p.car){
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
-    ctx.fillStyle = '#f90'; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.28); ctx.fill();
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, -3, 5, 0, 6.28); ctx.fill();
-    ctx.restore();
+  // Balas
+  ctx.fillStyle = '#fff200';
+  for (const b of bullets) {
+    ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, Math.PI * 2); ctx.fill();
   }
+
+  // Edificios 2.5D
+  const centerX = player.x;
+  const centerY = player.y;
+
+  for (const b of buildings) {
+    if (Math.abs(b.x - centerX) > canvas.width && Math.abs(b.y - centerY) > canvas.height) continue;
+
+    const parallax = b.height25D * 0.0006;
+    const roofX = b.x + (b.x + b.w / 2 - centerX) * parallax;
+    const roofY = b.y + (b.y + b.h / 2 - centerY) * parallax;
+
+    ctx.fillStyle = '#1c2833';
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y); ctx.lineTo(roofX, roofY);
+    ctx.lineTo(roofX + b.w, roofY); ctx.lineTo(b.x + b.w, b.y);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#273746';
+    ctx.beginPath();
+    ctx.moveTo(b.x + b.w, b.y); ctx.lineTo(roofX + b.w, roofY);
+    ctx.lineTo(roofX + b.w, roofY + b.h); ctx.lineTo(b.x + b.w, b.y + b.h);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#17202a';
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y + b.h); ctx.lineTo(roofX, roofY + b.h);
+    ctx.lineTo(roofX + b.w, roofY + b.h); ctx.lineTo(b.x + b.w, b.y + b.h);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#212f3d';
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y); ctx.lineTo(roofX, roofY);
+    ctx.lineTo(roofX, roofY + b.h); ctx.lineTo(b.x, b.y + b.h);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = b.color;
+    ctx.fillRect(roofX, roofY, b.w, b.h);
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(roofX, roofY, b.w, b.h);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(roofX + 18, roofY + 18, b.w - 36, b.h - 36);
+  }
+
   ctx.restore();
+}
+
+function loop() {
+  update();
+  draw();
   requestAnimationFrame(loop);
 }
 loop();
