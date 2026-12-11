@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="GTA 1 Mini">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23111'/><text x='50' y='62' font-family='Arial Black' font-size='34' fill='%23ffdd00' text-anchor='middle'>GTA</text></svg>">
+  <title>GTA 1 Mini</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: 'Courier New', monospace; touch-action: none; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #hud { position: absolute; top: env(safe-area-inset-top, 14px); left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; color: #ffdd00; text-shadow: 2px 2px 0 #000; font-weight: bold; font-size: 16px; z-index: 10; }
+    .box { background: rgba(0,0,0,0.7); padding: 6px 10px; border: 2px solid #ffdd00; border-radius: 6px; }
+    #pager { position: absolute; top: calc(env(safe-area-inset-top, 14px) + 46px); left: 14px; right: 14px; background: #152b15; color: #55ff55; border: 2px solid #444; border-radius: 8px; padding: 8px; font-size: 13px; text-align: center; pointer-events: none; z-index: 10; }
+    #controls { position: absolute; bottom: calc(env(safe-area-inset-bottom, 18px) + 10px); left: 18px; right: 18px; height: 145px; display: flex; justify-content: space-between; align-items: flex-end; z-index: 20; pointer-events: none; }
+    .dpad { position: relative; width: 140px; height: 140px; pointer-events: auto; }
+    .btn { position: absolute; background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.5); border-radius: 12px; color: #fff; font-weight: bold; font-size: 18px; display: flex; justify-content: center; align-items: center; }
+    .btn.active { background: rgba(255,221,0,0.5); border-color: #ffdd00; }
+    #up { top: 0; left: 46px; width: 48px; height: 48px; }
+    #down { bottom: 0; left: 46px; width: 48px; height: 48px; }
+    #left { top: 46px; left: 0; width: 48px; height: 48px; }
+    #right { top: 46px; right: 0; width: 48px; height: 48px; }
+    .actions { display: flex; gap: 12px; pointer-events: auto; }
+    .act { position: relative; width: 66px; height: 66px; border-radius: 50%; font-size: 13px; }
+    #car { background: rgba(0,150,255,0.35); border-color: #66ccff; }
+    #hit { background: rgba(255,50,50,0.35); border-color: #ff6666; }
+  </style>
+</head>
+<body>
+  <div id="hud"><div class="box" id="sc">$000000</div><div class="box" id="wn">POLICÍA: ☆☆☆☆</div></div>
+  <div id="pager">BIPER: Ve a la cabina amarilla para iniciar encargo.</div>
+  <canvas id="c"></canvas>
+  <div id="controls">
+    <div class="dpad">
+      <div class="btn" id="up">▲</div><div class="btn" id="down">▼</div>
+      <div class="btn" id="left">◀</div><div class="btn" id="right">▶</div>
+    </div>
+    <div class="actions">
+      <div class="btn act" id="car">AUTO</div><div class="btn act" id="hit">GOLPE</div>
+    </div>
+  </div>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const sc = document.getElementById('sc'), wn = document.getElementById('wn'), pg = document.getElementById('pager');
+function resize(){ c.width = innerWidth; c.height = innerHeight; }
+addEventListener('resize', resize); resize();
+
+const st = { score: 0, wanted: 0, mission: 0, keys: {} };
+const map = 1600;
+const blds = [
+  {x:150,y:150,w:300,h:250,c:'#544'},{x:600,y:150,w:350,h:250,c:'#456'},{x:1100,y:150,w:350,h:300,c:'#654'},
+  {x:150,y:550,w:300,h:350,c:'#465'},{x:600,y:550,w:350,h:350,c:'#556'},{x:1100,y:600,w:350,h:300,c:'#645'},
+  {x:150,y:1050,w:400,h:350,c:'#564'},{x:700,y:1050,w:300,h:350,c:'#445'},{x:1150,y:1050,w:300,h:350,c:'#655'}
+];
+const p = { x: 520, y: 480, a: 0, sp: 3.4, r: 10, car: null };
+const cars = [
+  { x: 520, y: 350, w: 24, h: 42, a: 0, sp: 0, max: 7.5, c: '#e62e2e', t: false },
+  { x: 1020, y: 500, w: 24, h: 42, a: 1.57, sp: 0, max: 8.8, c: '#2e86de', t: true },
+  { x: 520, y: 980, w: 26, h: 46, a: 0, sp: 0, max: 6.8, c: '#f1c40f', t: false }
+];
+const cop = { x: 1300, y: 1300, w: 24, h: 42, a: 0, max: 6.2 };
+const tel = { x: 480, y: 480 }, drop = { x: 1480, y: 520 };
+
+['up','down','left','right'].forEach(k => {
+  const el = document.getElementById(k);
+  const on = e => { e.preventDefault(); st.keys[k] = true; el.classList.add('active'); };
+  const off = e => { e.preventDefault(); st.keys[k] = false; el.classList.remove('active'); };
+  el.addEventListener('touchstart', on, {passive:false}); el.addEventListener('touchend', off, {passive:false});
+  el.addEventListener('mousedown', on); el.addEventListener('mouseup', off);
+});
+
+function toggleCar(){
+  if(p.car){
+    p.x = p.car.x - Math.cos(p.car.a)*25; p.y = p.car.y - Math.sin(p.car.a)*25;
+    p.car.sp = 0; p.car = null;
+  } else {
+    for(let v of cars) if(Math.hypot(p.x-v.x, p.y-v.y) < 45){
+      p.car = v; if(!st.wanted) st.wanted = 1; hud(); break;
+    }
+  }
+}
+document.getElementById('car').addEventListener('touchstart', e => { e.preventDefault(); toggleCar(); });
+document.getElementById('car').addEventListener('click', toggleCar);
+
+function hit(){ if(!p.car){ st.wanted = Math.min(4, st.wanted+1); st.score += 100; hud(); } }
+document.getElementById('hit').addEventListener('touchstart', e => { e.preventDefault(); hit(); });
+document.getElementById('hit').addEventListener('click', hit);
+
+function hud(){
+  sc.textContent = '$' + String(st.score).padStart(6,'0');
+  wn.textContent = 'POLICÍA: ' + '★'.repeat(st.wanted) + '☆'.repeat(4-st.wanted);
+}
+
+function col(x, y, m){
+  if(x<m || y<m || x>map-m || y>map-m) return true;
+  return blds.some(b => x+m>b.x && x-m<b.x+b.w && y+m>b.y && y-m<b.y+b.h);
+}
+
+function loop(){
+  if(p.car){
+    let v = p.car;
+    if(st.keys.up) v.sp = Math.min(v.max, v.sp + 0.25);
+    else if(st.keys.down) v.sp = Math.max(-v.max/2, v.sp - 0.25);
+    else v.sp *= 0.94;
+    if(Math.abs(v.sp) > 0.2){
+      let d = v.sp > 0 ? 1 : -1;
+      if(st.keys.left) v.a -= 0.055*d;
+      if(st.keys.right) v.a += 0.055*d;
+    }
+    let nx = v.x + Math.sin(v.a)*v.sp, ny = v.y - Math.cos(v.a)*v.sp;
+    if(!col(nx, ny, 16)){ v.x = nx; v.y = ny; } else v.sp *= -0.4;
+    p.x = v.x; p.y = v.y;
+  } else {
+    let dx = (st.keys.right?1:0) - (st.keys.left?1:0), dy = (st.keys.down?1:0) - (st.keys.up?1:0);
+    if(dx || dy){
+      let l = Math.hypot(dx, dy); dx = dx/l*p.sp; dy = dy/l*p.sp; p.a = Math.atan2(dx, -dy);
+      if(!col(p.x+dx, p.y, p.r)) p.x += dx;
+      if(!col(p.x, p.y+dy, p.r)) p.y += dy;
+    }
+  }
+
+  if(st.mission === 0 && Math.hypot(p.x-tel.x, p.y-tel.y) < 35){
+    st.mission = 1; pg.textContent = 'BIPER: ¡Roba el deportivo AZUL y llévalo al círculo verde!';
+  }
+  if(st.mission === 1 && p.car && p.car.t && Math.hypot(p.x-drop.x, p.y-drop.y) < 35){
+    st.mission = 2; st.score += 5000; st.wanted = 0; hud();
+    pg.textContent = '¡MISIÓN COMPLETADA! +$5000.';
+  }
+
+  if(st.wanted > 0){
+    cop.a = Math.atan2(p.x-cop.x, -(p.y-cop.y));
+    let cx = cop.x + Math.sin(cop.a)*cop.max*0.7, cy = cop.y - Math.cos(cop.a)*cop.max*0.7;
+    if(!col(cx, cy, 16)){ cop.x = cx; cop.y = cy; }
+    if(Math.hypot(p.x-cop.x, p.y-cop.y) < 28 && !p.car){
+      pg.textContent = '¡ARRESTADO! -$500'; st.score = Math.max(0, st.score-500); st.wanted = 0;
+      p.x = 520; p.y = 480; hud();
+    }
+  }
+
+  ctx.fillStyle = '#333'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.save(); ctx.translate(c.width/2 - p.x, c.height/2 - p.y);
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 4; ctx.strokeRect(75, 75, map-150, map-150);
+
+  blds.forEach(b => {
+    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(b.x+12, b.y+12, b.w, b.h);
+    ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, b.w, b.h);
+  });
+
+  if(st.mission === 0){
+    ctx.fillStyle = '#fc0'; ctx.beginPath(); ctx.arc(tel.x, tel.y, 16, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.font = 'bold 12px Courier'; ctx.fillText('TEL', tel.x-11, tel.y+4);
+  }
+  if(st.mission === 1){
+    ctx.strokeStyle = '#0f0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(drop.x, drop.y, 35, 0, 6.28); ctx.stroke();
+  }
+
+  cars.forEach(v => {
+    ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(v.a);
+    ctx.fillStyle = v.c; ctx.fillRect(-v.w/2, -v.h/2, v.w, v.h);
+    ctx.fillStyle = '#222'; ctx.fillRect(-v.w/2+3, -v.h/2+8, v.w-6, 8);
+    ctx.restore();
+  });
+
+  if(st.wanted > 0){
+    ctx.save(); ctx.translate(cop.x, cop.y); ctx.rotate(cop.a);
+    ctx.fillStyle = '#111'; ctx.fillRect(-12, -21, 24, 42);
+    ctx.fillStyle = '#fff'; ctx.fillRect(-12, -8, 24, 16);
+    ctx.fillStyle = Math.floor(Date.now()/150)%2 ? '#f00' : '#06f'; ctx.fillRect(-8, -2, 16, 4);
+    ctx.restore();
+  }
+
+  if(!p.car){
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+    ctx.fillStyle = '#f90'; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(0, -3, 5, 0, 6.28); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
